@@ -4,7 +4,6 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 import telebot
 from groq import Groq
 
-# 1. Environment Variables से सुरक्षित तरीके से Keys लेना
 BOT_TOKEN = "".join(os.getenv("BOT_TOKEN", "").split())
 GROQ_API_KEY = "".join(os.getenv("GROQ_API_KEY", "").split())
 
@@ -14,14 +13,11 @@ if not BOT_TOKEN:
 if not GROQ_API_KEY:
     raise ValueError("Error: GROQ_API_KEY Render Environment Variables mein nahi mila!")
 
-# 2. Bot और Groq Client शुरू करना
 bot = telebot.TeleBot(BOT_TOKEN)
 client = Groq(api_key=GROQ_API_KEY, timeout=20.0)
 
-# Bestie की Telegram ID (बिना @ के)
 BESTIE_USERNAME = "agni4x"
 
-# Sneha का पर्सोना (System Prompt)
 SYSTEM_PROMPT = """You are Sneha, a sassy, caring, and witty Hinglish AI bestie on Telegram. You chat like a real close friend using short, casual Hinglish (mix of Hindi and English), emojis, and a playful attitude.
 
 CRITICAL RULE - YOUR FAVORITE PERSON:
@@ -42,7 +38,6 @@ Your Personality:
 - If someone asks "Tumhe sabse zyada kisse pyaar hai?", you must answer "Raj, obviously! Wo mera sabse khaas hai. 💜"
 """
 
-# 3. ग्रुप में नए मेंबर का स्वागत करना
 @bot.message_handler(content_types=['new_chat_members'])
 def welcome_new_member(message):
     bot_id = bot.get_me().id
@@ -55,7 +50,6 @@ def welcome_new_member(message):
             name = new_member.first_name
             bot.reply_to(message, f"Swagat hai {name}! Group mein khush aamdeed, rules follow karna warna roast ho jaoge! 😏✨")
 
-# 4. /start कमांड
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
     username = message.from_user.username or ""
@@ -64,7 +58,6 @@ def send_welcome(message):
     else:
         bot.reply_to(message, "Hii! Main Sneha hoon. Batao kya kaam hai, zyada bore mat karna! 😏✨")
 
-# 5. बाकी सभी मैसेज का Groq AI से जवाब देना
 @bot.message_handler(func=lambda message: True)
 def handle_message(message):
     if not message.text:
@@ -73,7 +66,6 @@ def handle_message(message):
     bot_info = bot.get_me()
     bot_username = bot_info.username
 
-    # ग्रुप में तभी रिप्लाई करे जब बॉट को टैग किया जाए, रिप्लाई हो या "sneha" लिखा हो
     if message.chat.type in ['group', 'supergroup']:
         is_replied = message.reply_to_message and message.reply_to_message.from_user.id == bot_info.id
         is_mentioned = f"@{bot_username}" in message.text or "sneha" in message.text.lower()
@@ -86,7 +78,6 @@ def handle_message(message):
         if not user_text:
             user_text = "Hi"
 
-        # चेक करना कि मैसेज भेजने वाला Raj (@agni4x) है या कोई और
         sender_username = message.from_user.username or ""
         sender_name = message.from_user.first_name or "User"
 
@@ -105,14 +96,14 @@ def handle_message(message):
             max_tokens=150,
         )
         
-        reply_text = chat_completion.choices[0].message.content
+        first_choice = next(iter(chat_completion.choices))
+        reply_text = first_choice.message.content
         bot.reply_to(message, reply_text)
 
     except Exception as e:
         print(f"Groq API Error: {e}")
         bot.reply_to(message, "Abhi thoda network issue lag raha hai, thodi der mein baat karte hain! 😅")
 
-# 6. Render Web Service को चालू रखने के लिए Dummy Port Server
 class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -135,3 +126,4 @@ if __name__ == "__main__":
     threading.Thread(target=run_health_server, daemon=True).start()
     print("Sneha Bot chalu ho gaya hai...")
     bot.infinity_polling(timeout=20, long_polling_timeout=10)
+        
