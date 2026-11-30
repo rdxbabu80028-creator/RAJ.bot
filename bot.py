@@ -14,14 +14,14 @@ if not BOT_TOKEN:
 if not GROQ_API_KEY:
     raise ValueError("Error: GROQ_API_KEY Render Environment Variables mein nahi mila!")
 
-# 2. Bot और Groq Client शुरू करना (Timeout के साथ ताकि नेटवर्क न अटके)
+# 2. Bot और Groq Client शुरू करना
 bot = telebot.TeleBot(BOT_TOKEN)
 client = Groq(api_key=GROQ_API_KEY, timeout=20.0)
 
 # Bestie की Telegram ID (बिना @ के)
 BESTIE_USERNAME = "agni4x"
 
-# Sneha का नया पर्सोना (System Prompt)
+# Sneha का पर्सोना (System Prompt)
 SYSTEM_PROMPT = """You are Sneha, a sassy, caring, and witty Hinglish AI bestie on Telegram. You chat like a real close friend using short, casual Hinglish (mix of Hindi and English), emojis, and a playful attitude.
 
 CRITICAL RULE - YOUR FAVORITE PERSON:
@@ -105,13 +105,12 @@ def handle_message(message):
             max_tokens=150,
         )
         
-        # असली जवाब निकालना (choices[0] फिक्स के साथ)
         reply_text = chat_completion.choices[0].message.content
         bot.reply_to(message, reply_text)
 
     except Exception as e:
         print(f"Groq API Error: {e}")
-        bot.reply_to(message, "Abhi thoda network issue lag raha hai, thodi der mein baat karte hain! 😅")
+        bot.reply_to(message, f"Asli Error: {e}")
 
 # 6. Render Web Service को चालू रखने के लिए Dummy Port Server
 class HealthCheckHandler(BaseHTTPRequestHandler):
@@ -125,7 +124,7 @@ class HealthCheckHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def log_message(self, format, *args):
-        return  # फालतू HTTP लॉग्स को साफ रखने के लिए
+        return
 
 def run_health_server():
     port = int(os.environ.get("PORT", 8080))
@@ -136,3 +135,4 @@ if __name__ == "__main__":
     threading.Thread(target=run_health_server, daemon=True).start()
     print("Sneha Bot chalu ho gaya hai...")
     bot.infinity_polling(timeout=20, long_polling_timeout=10)
+        
