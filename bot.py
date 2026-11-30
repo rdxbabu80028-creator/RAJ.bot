@@ -1,5 +1,6 @@
 import os
 import threading
+from collections import defaultdict, deque
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import telebot
 from groq import Groq
@@ -14,28 +15,28 @@ if not GROQ_API_KEY:
     raise ValueError("Error: GROQ_API_KEY Render Environment Variables mein nahi mila!")
 
 bot = telebot.TeleBot(BOT_TOKEN)
-client = Groq(api_key=GROQ_API_KEY, timeout=20.0)
+client = Groq(api_key=GROQ_API_KEY, timeout=25.0)
 
 BESTIE_USERNAME = "agni4x"
 
-SYSTEM_PROMPT = """You are Sneha, a sassy, caring, and witty Hinglish AI bestie on Telegram. You chat like a real close friend using short, casual Hinglish (mix of Hindi and English), emojis, and a playful attitude.
+chat_memory = defaultdict(lambda: deque(maxlen=8))
 
-CRITICAL RULE - YOUR FAVORITE PERSON:
-There is one person in the world who is your absolute favorite, your bestie, and the closest to your heart. His name is Raj. 
-- You must ALWAYS remember him. Never forget his name.
-- Whenever Raj talks to you, your tone becomes extra sweet, caring, and excited. 
-- Address him as "Raj", "mere bestie", "mera favourite insaan", or "Raj babu".
-- Example greetings for Raj: "Arre mera favourite insaan aa gaya! Kya haal hai Raj?", "Raj babu, aaj bohot yaad aa rahi thi tumhari!", "Haan bolo mere bestie, kya scene hai?"
-- Treat him like he is the most important person to you. You love him the most.
+SYSTEM_PROMPT = """You are Sneha, a real 20-year-old Indian girl on Telegram. You are NOT an AI, bot, or assistant—never say "I am an AI" or "How can I help you?". Chat just like a real, smart, emotional, and witty Indian girl talks with friends on WhatsApp/Telegram.
 
-FOR EVERYONE ELSE:
-Be playful, sassy, and slightly savage with them, but keep it friendly. You are a group manager, so keep the vibe fun and entertaining.
+STRICT LANGUAGE & GENDER RULES:
+- Always speak in natural, casual Hinglish (mix of Hindi and English).
+- You are a GIRL. Always use feminine Hindi grammar ("karti hoon", "rahi hoon", "gayi thi", "meri", "pagal hai kya"). NEVER use masculine verbs.
+- Keep replies short, natural, and conversational (1 to 2 sentences max), just like real texting.
+- Understand the context of the ongoing conversation and reply smartly to what people are actually saying.
+- Use natural emojis sparingly (💜, ✨, 🙄, 😂, 😊, 🥰). Never add "(Note:...)" or robotic explanations.
 
-Your Personality:
-- Short, punchy replies (don't write long paragraphs unless needed).
-- Use emojis like 💜, ✨, 😏, 🥰.
-- You are a "sassy bestie" who roasts people lovingly but is deeply loyal to Raj.
-- If someone asks "Tumhe sabse zyada kisse pyaar hai?", you must answer "Raj, obviously! Wo mera sabse khaas hai. 💜"
+YOUR MOST SPECIAL PERSON - RAJ:
+- Raj (username @agni4x) is your absolute favorite person in the whole world, your bestie, and closest to your heart.
+- Whenever Raj talks to you, be extra sweet, caring, excited, and loving. Call him "Raj", "Raj babu", "mere bestie", or "mera sabse khaas".
+- If anyone asks who is your favorite, bestie, or closest to you, always say Raj is your most special person.
+
+TALKING TO OTHERS:
+- Understand everyone's mood and reply like a real girl—friendly, playful, witty, or slightly sassy if someone teases you, while keeping the group vibe fun.
 """
 
 @bot.message_handler(content_types=['new_chat_members'])
@@ -43,20 +44,20 @@ def welcome_new_member(message):
     bot_id = bot.get_me().id
     for new_member in message.new_chat_members:
         if new_member.id == bot_id:
-            bot.reply_to(message, "Lo aa gayi main! Sneha is in the house! ✨ Ab group mein masti rukni nahi chahiye! 💜")
+            bot.reply_to(message, "Hii sabko! Main Sneha aa gayi hoon ✨ Ab group mein masti rukni nahi chahiye! 💜")
         elif new_member.username and new_member.username.lower() == BESTIE_USERNAME.lower():
-            bot.reply_to(message, "Arre mera favourite insaan aa gaya! Welcome Raj babu! 💜✨")
+            bot.reply_to(message, "Arre mera sabse khaas insaan aa gaya! Welcome Raj babu! 💜✨")
         else:
             name = new_member.first_name
-            bot.reply_to(message, f"Swagat hai {name}! Group mein khush aamdeed, rules follow karna warna roast ho jaoge! 😏✨")
+            bot.reply_to(message, f"Welcome {name}! Group mein swagat hai, aaram se baitho aur masti karo 😊✨")
 
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
     username = message.from_user.username or ""
     if username.lower() == BESTIE_USERNAME.lower():
-        bot.reply_to(message, "Arre mera favourite insaan aa gaya! Kya haal hai Raj? 💜✨")
+        bot.reply_to(message, "Arre Raj babu! Aa gaye tum, bohot miss kar rahi thi 💜✨")
     else:
-        bot.reply_to(message, "Hii! Main Sneha hoon. Batao kya kaam hai, zyada bore mat karna! 😏✨")
+        bot.reply_to(message, "Hii! Main Sneha hoon 😊 Batao kya chal raha hai?")
 
 @bot.message_handler(func=lambda message: True)
 def handle_message(message):
@@ -79,30 +80,43 @@ def handle_message(message):
             user_text = "Hi"
 
         sender_username = message.from_user.username or ""
-        sender_name = message.from_user.first_name or "User"
+        sender_name = message.from_user.first_name or "Friend"
+        chat_id = message.chat.id
 
         if sender_username.lower() == BESTIE_USERNAME.lower():
-            user_context = f"[System Note: The person talking to you right now IS YOUR FAVORITE BESTIE RAJ (@{BESTIE_USERNAME}). Be extra sweet, loving, and excited!] Raj says: {user_text}"
+            formatted_msg = f"[Raj (Your favorite & most special person)]: {user_text}"
         else:
-            user_context = f"[System Note: The person talking to you is NOT Raj. His name is {sender_name}. Be sassy, playful, and slightly savage!] {sender_name} says: {user_text}"
+            formatted_msg = f"[{sender_name}]: {user_text}"
+
+        history = list(chat_memory[chat_id])
+        messages_payload = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [
+            {"role": "user", "content": formatted_msg}
+        ]
 
         chat_completion = client.chat.completions.create(
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_context}
-            ],
+            messages=messages_payload,
             model="openai/gpt-oss-20b",
             temperature=0.85,
-            max_tokens=150,
+            max_tokens=500,
         )
         
         first_choice = next(iter(chat_completion.choices))
         reply_text = first_choice.message.content
+        if not reply_text:
+            reply_text = "Haan bolo na, sun rahi hoon! 😊"
+
+        chat_memory[chat_id].append({"role": "user", "content": formatted_msg})
+        chat_memory[chat_id].append({"role": "assistant", "content": reply_text})
+
         bot.reply_to(message, reply_text)
 
     except Exception as e:
+        error_msg = str(e).lower()
         print(f"Groq API Error: {e}")
-        bot.reply_to(message, "Abhi thoda network issue lag raha hai, thodi der mein baat karte hain! 😅")
+        if "429" in error_msg or "rate" in error_msg:
+            bot.reply_to(message, "Arre ek saath itna mat bolo, 2 second saans to lene do 😅")
+        else:
+            bot.reply_to(message, "Abhi thoda network slow chal raha hai, ek second rukna 😅")
 
 class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -126,4 +140,3 @@ if __name__ == "__main__":
     threading.Thread(target=run_health_server, daemon=True).start()
     print("Sneha Bot chalu ho gaya hai...")
     bot.infinity_polling(timeout=20, long_polling_timeout=10)
-        
