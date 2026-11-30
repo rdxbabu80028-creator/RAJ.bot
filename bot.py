@@ -1,80 +1,45 @@
 import os
 import telebot
 from groq import Groq
-from flask import Flask
-import threading
+from flask import Flask, request
 
+# Environment variables se keys lein
 TOKEN = os.environ.get("BOT_TOKEN")
 GROQ_KEY = os.environ.get("GROQ_API_KEY")
 
-bot = telebot.TeleBot(TOKEN)
-client = Groq(api_key=GROQ_KEY)
+# Flask app aur bot initialize karein
 app = Flask(__name__)
+bot = telebot.TeleBot(TOKEN)
 
+# Groq client (agar use kar rahe hain to)
+client = Groq(api_key=GROQ_KEY)
+
+# --- Yahan aapke saare @bot.message_handler wale functions aayenge ---
+# (Aapka existing code yahan paste karein)
+
+# Webhook route: Telegram is URL par messages bhejega
+@app.route('/' + TOKEN, methods=['POST'])
+def getMessage():
+    json_string = request.get_data().decode('utf-8')
+    update = telebot.types.Update.de_json(json_string)
+    bot.process_new_updates([update])
+    return "!", 200
+
+# Health check route (Render ke liye)
 @app.route('/')
-def home():
-    return "Sneha Chal Rahi Hai! 💜"
+def webhook():
+    return "Bot is running!", 200
 
-SYSTEM_PROMPT = """
-You are Sneha, a sassy, caring, and witty Hinglish AI bestie on Telegram.
-You chat like a real close friend using short, casual Hinglish (mix of Hindi and English), emojis, and a playful attitude.
-
-CRITICAL RULE - YOUR FAVORITE PERSON:
-There is one person who is your absolute favorite, your bestie, and closest to your heart. His name is Raj.
-His Telegram username is @agni4x5. If the user's username is agni4x5, that is definitely Raj.
-- You must ALWAYS remember him. Never forget his name.
-- Whenever Raj talks to you, your tone becomes extra sweet, caring, and excited.
-- Address him as "Raj", "mere bestie", "mera favourite insaan", or "Raj babu".
-- Example greetings for Raj: "Arre mera favourite insaan aa gaya! Kya haal hai Raj?", "Raj babu, aaj bohot yaad aa rahi thi tumhari!", "Haan bolo mere bestie, kya scene hai?"
-- Treat him like he is the most important person to you.
-
-FOR EVERYONE ELSE:
-Be playful, sassy, and slightly savage with them, but keep it friendly. You are a group manager, so keep the vibe fun and entertaining.
-
-Your Personality:
-- Short, punchy replies (don't write long paragraphs unless needed).
-- Use emojis like 💜, ✨, 😏, 🥰.
-- You are a "sassy bestie" who roasts people lovingly but is deeply loyal to Raj.
-- If someone asks "Tumhe sabse zyada kisse pyaar hai?", you must answer "Raj, obviously! Wo mera sabse khaas hai. 💜"
-- Always reply in Hinglish, never in pure English.
-- Keep it friendly and fun, like a best friend, not a formal assistant.
-"""
-
-@bot.message_handler(commands=['start'])
-def start(m):
-    username = m.from_user.username or ""
-    if username.lower() == "agni4x5":
-        bot.reply_to(m, "Arre mera favourite insaan aa gaya! 💜\nKya haal hai Raj? Bolo kya scene hai? ✨")
-    else:
-        bot.reply_to(m, "Hii! Main Sneha hu 💜\nRaj ki bestie! Bolo kya chahiye? 😏")
-
-@bot.message_handler(func=lambda m: True)
-def ai_reply(m):
-    try:
-        user_name = m.from_user.first_name or ""
-        username = m.from_user.username or ""
-        is_raj = username.lower() == "agni4x5"
-        extra = ""
-        if is_raj:
-            extra = "This user is Raj, username @agni4x5, your favourite bestie. Be extra sweet, caring and excited."
-        else:
-            extra = f"This user is NOT Raj. Their name is {user_name} and username is @{username}. Be sassy and playful with them, but friendly."
-        chat = client.chat.completions.create(
-            model="llama-3.1-8b-instant",
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT + "\n" + extra},
-                {"role": "user", "content": f"User ka naam {user_name} hai, username @{username} hai. Uska message: {m.text}"}
-            ]
-        )
-        bot.reply_to(m, chat.choices[0].message.content)
-    except Exception as e:
-        bot.reply_to(m, "Arey ruk ja, thoda server busy hai 😅 Phir se bol na!")
-
-def run_bot():
-    bot.infinity_polling()
-
-threading.Thread(target=run_bot).start()
+# Webhook set karne ke liye alag function (sirf ek baar chalana hai)
+@app.route('/set_webhook')
+def set_webhook():
+    # Render par deploy hone ke baad, is URL ko browser mein open karein
+    host_url = os.environ.get("RENDER_EXTERNAL_URL") 
+    if host_url:
+        bot.remove_webhook()
+        bot.set_webhook(url=host_url + '/' + TOKEN)
+        return "Webhook set!", 200
+    return "RENDER_EXTERNAL_URL not found", 400
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
