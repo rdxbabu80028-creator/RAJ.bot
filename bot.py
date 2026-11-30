@@ -100,17 +100,17 @@ def handle_message(message):
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_context}
             ],
-            model="llama-3.1-8b-instant",
+            model="openai/gpt-oss-20b",
             temperature=0.85,
             max_tokens=150,
         )
         
-        reply_text = chat_completion.choices[0].message.content
+        reply_text = chat_completion.choices.message.content
         bot.reply_to(message, reply_text)
 
     except Exception as e:
         print(f"Groq API Error: {e}")
-        bot.reply_to(message, f"Asli Error: {e}")
+        bot.reply_to(message, "Abhi thoda network issue lag raha hai, thodi der mein baat karte hain! 😅")
 
 # 6. Render Web Service को चालू रखने के लिए Dummy Port Server
 class HealthCheckHandler(BaseHTTPRequestHandler):
