@@ -100,7 +100,7 @@ def handle_message(message):
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_context}
             ],
-            model="llama-3.3-70b-versatile",
+            model="llama-3.1-8b-instant",
             temperature=0.85,
             max_tokens=150,
         )
@@ -135,4 +135,3 @@ if __name__ == "__main__":
     threading.Thread(target=run_health_server, daemon=True).start()
     print("Sneha Bot chalu ho gaya hai...")
     bot.infinity_polling(timeout=20, long_polling_timeout=10)
-        
