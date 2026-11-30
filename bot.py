@@ -4,9 +4,9 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 import telebot
 from groq import Groq
 
-# 1. Environment Variables से सुरक्षित तरीके से Keys लेना (.strip() स्पेस हटा देगा)
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+# 1. Environment Variables से सुरक्षित तरीके से Keys लेना (हर तरह के स्पेस को हटाकर)
+BOT_TOKEN = "".join(os.getenv("BOT_TOKEN", "").split())
+GROQ_API_KEY = "".join(os.getenv("GROQ_API_KEY", "").split())
 
 if not BOT_TOKEN:
     raise ValueError("Error: BOT_TOKEN Render Environment Variables mein nahi mila!")
@@ -42,7 +42,6 @@ def send_welcome(message):
 # 5. बाकी सभी मैसेज का Groq AI से जवाब देना
 @bot.message_handler(func=lambda message: True)
 def handle_message(message):
-    # ग्रुप में तभी रिप्लाई करे जब बॉट को टैग किया जाए या उसके मैसेज पर रिप्लाई हो (प्राइवेट चैट में हमेशा रिप्लाई करे)
     if message.chat.type in ['group', 'supergroup']:
         bot_username = bot.get_me().username
         is_replied = message.reply_to_message and message.reply_to_message.from_user.id == bot.get_me().id
@@ -81,7 +80,7 @@ def run_health_server():
     server.serve_forever()
 
 if __name__ == "__main__":
-    # बैकग्राउंड में वेब सर्वर चलाना
     threading.Thread(target=run_health_server, daemon=True).start()
     print("Sneha Bot chalu ho gaya hai...")
     bot.infinity_polling()
+            
