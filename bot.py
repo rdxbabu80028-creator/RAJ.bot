@@ -105,7 +105,7 @@ def handle_message(message):
             max_tokens=150,
         )
         
-        reply_text = chat_completion.choices.message.content
+        reply_text = chat_completion.choices[0].message.content
         bot.reply_to(message, reply_text)
 
     except Exception as e:
