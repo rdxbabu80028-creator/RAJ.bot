@@ -88,8 +88,13 @@ def send_welcome(message):
         bot.reply_to(message, "Hii! Main Sneha hoon 😊 Batao kya chal raha hai?")
 
 @bot.message_handler(content_types=['sticker'])
-def handle_sticker(message):
-    # Agar koi sticker bhejega to Sneha bhi sticker se reply karegi
+def send_sticker_id(message):
+    # 1. Pehle us sticker ka file_id bhejegi
+    try:
+        bot.reply_to(message, f"`{message.sticker.file_id}`", parse_mode="Markdown")
+    except:
+        bot.reply_to(message, message.sticker.file_id)
+    # 2. Fir wapas ek Bubu Dudu sticker bhi bhejegi
     try:
         bot.send_sticker(message.chat.id, random.choice(STICKERS))
     except:
@@ -146,8 +151,6 @@ def handle_message(message):
         chat_memory[chat_id].append({"role": "assistant", "content": reply_text})
 
         # --- STICKER LOGIC ---
-        # Raj ko har baar 70% chance pe sticker, baaki ko 30% chance pe
-        # Taaki har msg pe sticker spam na ho
         if is_raj:
             send_sticker = random.random() < 0.7
         else:
