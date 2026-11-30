@@ -1,4 +1,5 @@
 import os
+import random
 import threading
 from collections import defaultdict, deque
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -20,6 +21,30 @@ client = Groq(api_key=GROQ_API_KEY, timeout=25.0)
 BESTIE_USERNAME = "agni4x"
 
 chat_memory = defaultdict(lambda: deque(maxlen=8))
+
+# --- BUBU DUDU STICKERS ---
+STICKERS = [
+  "CAACAgUAAxkBAAEIuBBrDZTdS21sqK_UcO9pFdNZPE816wAC9x8AAsEq4Fbaiq3UrRgt3D0E",
+  "CAACAgUAAxkBAAEIuBJrDZTlcvH3w8DnvqjTtGLDYSyltQACTikAAm_kKVblBDWJCmwAAeg9BA",
+  "CAACAgUAAxkBAAEIuAprDZTPFs3aSkVUdoOjYu9he7vHawACCScAAmp9KVZFq49WhTJZlj0E",
+  "CAACAgUAAxkBAAEIuAxrDZTWKgHWILWOUYQ7SQsBlVwimwACOyEAAosqIFYNTnRjLpXLhD0E",
+  "CAACAgUAAxkBAAEIuA5rDZTbhXf-IIOBnGLLxjLttdOGGgACKyMAAtnm6VaLSj5bS-AYMz0E",
+  "CAACAgUAAxkBAAEIuBRrDZTnK3T2kE9w9gRNM1Ljn7f7cwACRSAAAsgcKFYOgs-qMKLZKj0E",
+  "CAACAgUAAxkBAAEIuBZrDZTofIVRPUmAWBPuC9sEg8-pGgACoyIAAiq2KFat4KIgC7JDRT0E",
+  "CAACAgUAAxkBAAEIuBxrDZTtlrbUZvZTY-NF2naoLz3Q4wACRCAAAu3uKFZHZl-Bx1_Pbj0E",
+  "CAACAgUAAxkBAAEIuB5rDZTulJwLn7BFCuCBSue4WmXidAACQywAAp6xKFbseWfvSLp2fj0E",
+  "CAACAgUAAxkBAAEIuCFrDZTwcRDULN6jVlYao942irKDdAACGSIAAjwhKVbCyVmCjdB55D0E",
+  "CAACAgUAAxkBAAEIuBhrDZTqtMLMYrCSaJebmbJT2hj6tgACUR8AAScjIFavCwfZmH8daj0E",
+  "CAACAgUAAxkBAAEIuBprDZTrYH8IKLzGWLyhY8YXGI8BtgACuy0AApVVKFZw-fa7wUbiKT0E",
+  "CAACAgUAAxkBAAEIuCxrDZT5LwLOA69C7ofB1OUboNyPSQACSiEAAlrsIFZfve7qZRo0Qj0E",
+  "CAACAgUAAxkBAAEIuC5rDZT61xicDBl7gc5Jehqo32GJDwACRyIAAuLRKFYd5nT8S2LGTj0E",
+  "CAACAgUAAxkBAAEIuChrDZT2eyCFJntj2mCJ2wgrYCLXPgACNSEAApDKVbCudVvJnTzUD0E",
+  "CAACAgUAAxkBAAEIuCprDZT3P3TxubvcRNvb-tMTWkyIbgACuiEAArs0KVZgL1dZ-m4Dtj0E",
+  "CAACAgUAAxkBAAEIuCRrDZTxEydqMFLzJ7gI6XrTYLcQ5QAC5yMAAjWKKVZR3H0k721SbT0E",
+  "CAACAgUAAxkBAAEIuCZrDZT0dJLgNtq6xz_kPuStMss_twACWCQAAqoXKVaBGRVQUcX0lj0E",
+  "CAACAgUAAxkBAAEIuDBrDZT--ha4esaJufFOAAE4BQgAAVoLAAIMIwAC7UYhVnyhHJxzPNb2PQQ",
+  "CAACAgUAAxkBAAEIuDJrDZUAAfTUNOl87b23uRZEV8vYG3IAAgMkAAJ1dylWN3RHlrHFveY9BA"
+]
 
 SYSTEM_PROMPT = """You are Sneha, a real 20-year-old Indian girl on Telegram. You are NOT an AI, bot, or assistant—never say "I am an AI" or "How can I help you?". Chat just like a real, smart, emotional, and witty Indian girl talks with friends on WhatsApp/Telegram.
 
@@ -46,6 +71,7 @@ def welcome_new_member(message):
         if new_member.id == bot_id:
             bot.reply_to(message, "Hii sabko! Main Sneha aa gayi hoon ✨ Ab group mein masti rukni nahi chahiye! 💜")
         elif new_member.username and new_member.username.lower() == BESTIE_USERNAME.lower():
+            bot.send_sticker(message.chat.id, STICKERS[0])
             bot.reply_to(message, "Arre mera sabse khaas insaan aa gaya! Welcome Raj babu! 💜✨")
         else:
             name = new_member.first_name
@@ -55,9 +81,19 @@ def welcome_new_member(message):
 def send_welcome(message):
     username = message.from_user.username or ""
     if username.lower() == BESTIE_USERNAME.lower():
+        bot.send_sticker(message.chat.id, random.choice(STICKERS))
         bot.reply_to(message, "Arre Raj babu! Aa gaye tum, bohot miss kar rahi thi 💜✨")
     else:
+        bot.send_sticker(message.chat.id, random.choice(STICKERS))
         bot.reply_to(message, "Hii! Main Sneha hoon 😊 Batao kya chal raha hai?")
+
+@bot.message_handler(content_types=['sticker'])
+def handle_sticker(message):
+    # Agar koi sticker bhejega to Sneha bhi sticker se reply karegi
+    try:
+        bot.send_sticker(message.chat.id, random.choice(STICKERS))
+    except:
+        pass
 
 @bot.message_handler(func=lambda message: True)
 def handle_message(message):
@@ -82,8 +118,9 @@ def handle_message(message):
         sender_username = message.from_user.username or ""
         sender_name = message.from_user.first_name or "Friend"
         chat_id = message.chat.id
+        is_raj = sender_username.lower() == BESTIE_USERNAME.lower()
 
-        if sender_username.lower() == BESTIE_USERNAME.lower():
+        if is_raj:
             formatted_msg = f"[Raj (Your favorite & most special person)]: {user_text}"
         else:
             formatted_msg = f"[{sender_name}]: {user_text}"
@@ -107,6 +144,20 @@ def handle_message(message):
 
         chat_memory[chat_id].append({"role": "user", "content": formatted_msg})
         chat_memory[chat_id].append({"role": "assistant", "content": reply_text})
+
+        # --- STICKER LOGIC ---
+        # Raj ko har baar 70% chance pe sticker, baaki ko 30% chance pe
+        # Taaki har msg pe sticker spam na ho
+        if is_raj:
+            send_sticker = random.random() < 0.7
+        else:
+            send_sticker = random.random() < 0.3
+
+        if send_sticker:
+            try:
+                bot.send_sticker(chat_id, random.choice(STICKERS))
+            except:
+                pass
 
         bot.reply_to(message, reply_text)
 
