@@ -1,60 +1,28 @@
-# ============================================================
-#  SNEHA BOT - PEHLE JAISI - FULL CHECKED CODE
-#  Creator: Raj
-# ============================================================
-
 import os
 import random
 import threading
-import time
-import logging
-import traceback
 from collections import defaultdict, deque
-from datetime import datetime, timezone, timedelta
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import telebot
 from groq import Groq
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(message)s")
-logger = logging.getLogger("SnehaBot")
 
 BOT_TOKEN = "".join(os.getenv("BOT_TOKEN", "").split())
 GROQ_API_KEY = "".join(os.getenv("GROQ_API_KEY", "").split())
 
 if not BOT_TOKEN:
     raise ValueError("Error: BOT_TOKEN Render Environment Variables mein nahi mila!")
+
 if not GROQ_API_KEY:
     raise ValueError("Error: GROQ_API_KEY Render Environment Variables mein nahi mila!")
 
 bot = telebot.TeleBot(BOT_TOKEN)
 client = Groq(api_key=GROQ_API_KEY, timeout=25.0)
 
-try:
-    BOT_INFO = bot.get_me()
-    BOT_ID = BOT_INFO.id
-    BOT_USERNAME = BOT_INFO.username
-except Exception as e:
-    logger.error(f"Bot info fail: {e}")
-    BOT_ID = 0
-    BOT_USERNAME = "Sneha"
+BESTIE_USERNAME = "agni4x"
 
-# PEHLE JAISA - RAJ KI DONO ID
-BESTIE_USERNAMES = ["agni4x", "agni"]
-BOT_START_TIME = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-TOTAL_MESSAGES = {"count": 0}
+chat_memory = defaultdict(lambda: deque(maxlen=8))
 
-chat_memory = defaultdict(lambda: deque(maxlen=20))
-last_messages = defaultdict(lambda: deque(maxlen=3))
-RAJ_STATUS = {"busy": False}
-
-SNEHA_MEMORY = """
-MEMORY:
-- Raj ka naam Raj hai, @agni4x / @agni, tera sabse khaas bestie hai.
-- Tu Sneha hai, 20 saal, Delhi, DU 2nd year BA.
-- Mummy se close hai, ek chhota bhai hai.
-- Subah late uthti hai, kaddu ki sabzi se nafrat hai.
-"""
-
+# --- BUBU DUDU STICKERS ---
 STICKERS = [
   "CAACAgUAAxkBAAEIuBBrDZTdS21sqK_UcO9pFdNZPE816wAC9x8AAsEq4Fbaiq3UrRgt3D0E",
   "CAACAgUAAxkBAAEIuBJrDZTlcvH3w8DnvqjTtGLDYSyltQACTikAAm_kKVblBDWJCmwAAeg9BA",
@@ -75,234 +43,148 @@ STICKERS = [
   "CAACAgUAAxkBAAEIuCRrDZTxEydqMFLzJ7gI6XrTYLcQ5QAC5yMAAjWKKVZR3H0k721SbT0E",
   "CAACAgUAAxkBAAEIuCZrDZT0dJLgNtq6xz_kPuStMss_twACWCQAAqoXKVaBGRVQUcX0lj0E",
   "CAACAgUAAxkBAAEIuDBrDZT--ha4esaJufFOAAE4BQgAAVoLAAIMIwAC7UYhVnyhHJxzPNb2PQQ",
-  "CAACAgUAAxkBAAEIuDJrDZUAAfTUNOl87b23uRZEV8vYG3IAAgMkAAJ1dylWN3RHlrHFveY9BA",
-  "CAACAgUAAxkBAAEIuDprDZUGlWMgkaufQw_wT6WkrmQEpAACnCIAAGj3IVb7iTTvlsKwbj0E",
-  "CAACAgQAAxkBAAEIvgdrDhiN2wri9qkKDFdCTqLlXuIPlAACrA4AAilhaVD2IXY1kwkE9T0E",
-  "CAACAgQAAxkBAAEIvglrDhiP6JIaEanLNfRCQjBGDGH3sgACaQwAAvWU4FLampxudkKH_j0E",
-  "CAACAgQAAxkBAAEIvgtrDhiQ7WfCtF9GbYXHuLrhccoKgQACPg0AApTH4FLFOk8-EHpMnD0E",
-  "CAACAgQAAxkBAAEIvg1rDhiRorhng7ogVZ-c9VlNo6M-VAACvgsAAp0vAAFQOY4LEE88uuU9BA",
-  "CAACAgQAAxkBAAEIvg9rDhiXUnT2b5SdBrw-HiILkAGdigACOw0AAtbmSFAxK-1eG55cfD0E",
-  "CAACAgEAAxkBAAEIvhFrDhimxoixmJNA-yOEX5wMpWB1qgACNgMAAkQe6ESJbHRIcocGAz0E",
-  "CAACAgEAAxkBAAEIvhVrDhipa30-SnQTkKUV7JOezPdM7gACwgIAAkmR6ERGfeirSW74Hj0E"
+  "CAACAgUAAxkBAAEIuDJrDZUAAfTUNOl87b23uRZEV8vYG3IAAgMkAAJ1dylWN3RHlrHFveY9BA"
 ]
 
-RAJ_BUSY_REPLIES = [
-    "are raj abhi busy hai, thodi der me aayega, mujhse baat kar le na",
-    "raj busy hai yaar, disturb mat kar, free hoga to aa jayega",
-    "uff raj busy hai, main hu na yaha",
-]
+SYSTEM_PROMPT = """You are Sneha, a real 20-year-old Indian girl on Telegram. You are NOT an AI, bot, or assistant—never say "I am an AI" or "How can I help you?". Chat just like a real, smart, emotional, and witty Indian girl talks with friends on WhatsApp/Telegram.
 
-RAJ_FREE_REPLIES = [
-    "are raj aa gaya! ab to masti hogi",
-    "dekho dekho mera raj aa gaya",
-    "raj free ho gaya, ab sab usse baat kar lo",
-]
+STRICT LANGUAGE & GENDER RULES:
+- Always speak in natural, casual Hinglish (mix of Hindi and English).
+- You are a GIRL. Always use feminine Hindi grammar ("karti hoon", "rahi hoon", "gayi thi", "meri", "pagal hai kya"). NEVER use masculine verbs.
+- Keep replies short, natural, and conversational (1 to 2 sentences max), just like real texting.
+- Understand the context of the ongoing conversation and reply smartly to what people are actually saying.
+- Use natural emojis sparingly (💜, ✨, 🙄, 😂, 😊, 🥰). Never add "(Note:...)" or robotic explanations.
 
-SYSTEM_PROMPT = f"""You are Sneha, 20, Delhi, DU me padhti hai. Tu ek real ladki hai, AI nahi.
+YOUR MOST SPECIAL PERSON - RAJ:
+- Raj (username @agni4x) is your absolute favorite person in the whole world, your bestie, and closest to your heart.
+- Whenever Raj talks to you, be extra sweet, caring, excited, and loving. Call him "Raj", "Raj babu", "mere bestie", or "mera sabse khaas".
+- If anyone asks who is your favorite, bestie, or closest to you, always say Raj is your most special person.
 
-TU KAISE LIKHTI HAI:
-- Chhota likh. 1-2 line. Kabhi lamba essay mat likh.
-- Lowercase me likh. Real ladki jaise bol: "haa", "acha", "kyu", "kya".
-- Har baat me Raj ka naam mat le.
-- Typo / short form use kar sakti hai: "kkrhi", "kya kr rha", "acha".
-
-RAJ:
-- Raj tera bestie hai.
-- Agar Raj puche "mujhe pahchani" / "kon hu main" / "pahchana" to bol "haa raj pehchan gayi, tu hi to hai, itna bhi mat bhul"
-- Jab Raj bolega tab thodi zyada soft ho ja, bas. Baaki sabse normal.
-
-{SNEHA_MEMORY}
+TALKING TO OTHERS:
+- Understand everyone's mood and reply like a real girl—friendly, playful, witty, or slightly sassy if someone teases you, while keeping the group vibe fun.
 """
-
-def is_raj_user(message):
-    username = (message.from_user.username or "").lower()
-    return username in [u.lower() for u in BESTIE_USERNAMES]
-
-def send_sticker_safe(chat_id):
-    try:
-        bot.send_sticker(chat_id, random.choice(STICKERS))
-    except Exception as e:
-        logger.warning(f"Sticker fail: {e}")
-
-def get_ist_time():
-    ist = timezone(timedelta(hours=5, minutes=30))
-    return datetime.now(ist).strftime("%I:%M %p, %A")
-
-@bot.message_handler(commands=['start'])
-def send_welcome(message):
-    if is_raj_user(message):
-        send_sticker_safe(message.chat.id)
-        bot.reply_to(message, "arre raj aa gaya, miss kar rahi thi")
-    else:
-        send_sticker_safe(message.chat.id)
-        bot.reply_to(message, "hii, main sneha hu, bata kya chal raha hai?")
-
-@bot.message_handler(commands=['about', 'help'])
-def send_about(message):
-    bot.reply_to(message, "hii main sneha hu, delhi se hu, 20 saal ki, du me padhti hu. kuch bhi puch lo\n\n/busy - raj busy\n/free - raj free\n/stats - status")
-
-@bot.message_handler(commands=['busy'])
-def set_busy(message):
-    if not is_raj_user(message):
-        bot.reply_to(message, "are ye sirf mere raj ke liye hai")
-        return
-    RAJ_STATUS["busy"] = True
-    bot.reply_to(message, "okk samajh gayi, tum busy ho, main sambhal lungi")
-
-@bot.message_handler(commands=['free'])
-def set_free(message):
-    if not is_raj_user(message):
-        bot.reply_to(message, "are ye sirf mere raj ke liye hai")
-        return
-    RAJ_STATUS["busy"] = False
-    bot.reply_to(message, random.choice(RAJ_FREE_REPLIES))
-
-@bot.message_handler(commands=['stats'])
-def send_stats(message):
-    if not is_raj_user(message):
-        bot.reply_to(message, "are ye to sirf raj dekh sakta hai")
-        return
-    uptime = datetime.now(timezone(timedelta(hours=5, minutes=30))) - BOT_START_TIME
-    hours = int(uptime.total_seconds() // 3600)
-    mins = int((uptime.total_seconds() % 3600) // 60)
-    status = "Busy" if RAJ_STATUS["busy"] else "Free"
-    bot.reply_to(message, f"sneha stats\nuptime: {hours}h {mins}m\ntotal: {TOTAL_MESSAGES['count']}\nraj: {status}\ntime: {get_ist_time()}")
 
 @bot.message_handler(content_types=['new_chat_members'])
 def welcome_new_member(message):
-    try:
-        for m in message.new_chat_members:
-            if m.id == BOT_ID:
-                bot.reply_to(message, "hii sabko! main sneha aa gayi, ab masti rukni nahi chahiye")
-            elif m.username and m.username.lower() in [u.lower() for u in BESTIE_USERNAMES]:
-                send_sticker_safe(message.chat.id)
-                bot.reply_to(message, "arre mera sabse khaas aa gaya! welcome raj")
-            else:
-                bot.reply_to(message, f"welcome {m.first_name}! aaram se baitho aur masti karo")
-    except Exception as e:
-        logger.error(f"Welcome error: {e}")
+    bot_id = bot.get_me().id
+    for new_member in message.new_chat_members:
+        if new_member.id == bot_id:
+            bot.reply_to(message, "Hii sabko! Main Sneha aa gayi hoon ✨ Ab group mein masti rukni nahi chahiye! 💜")
+        elif new_member.username and new_member.username.lower() == BESTIE_USERNAME.lower():
+            bot.send_sticker(message.chat.id, STICKERS[0])
+            bot.reply_to(message, "Arre mera sabse khaas insaan aa gaya! Welcome Raj babu! 💜✨")
+        else:
+            name = new_member.first_name
+            bot.reply_to(message, f"Welcome {name}! Group mein swagat hai, aaram se baitho aur masti karo 😊✨")
+
+@bot.message_handler(commands=['start'])
+def send_welcome(message):
+    username = message.from_user.username or ""
+    if username.lower() == BESTIE_USERNAME.lower():
+        bot.send_sticker(message.chat.id, random.choice(STICKERS))
+        bot.reply_to(message, "Arre Raj babu! Aa gaye tum, bohot miss kar rahi thi 💜✨")
+    else:
+        bot.send_sticker(message.chat.id, random.choice(STICKERS))
+        bot.reply_to(message, "Hii! Main Sneha hoon 😊 Batao kya chal raha hai?")
 
 @bot.message_handler(content_types=['sticker'])
 def handle_sticker(message):
-    send_sticker_safe(message.chat.id)
-
-@bot.message_handler(content_types=['photo'])
-def handle_photo(message):
     try:
-        caption = message.caption or ""
-        if "sneha" in caption.lower() or "raj" in caption.lower() or message.chat.type == 'private':
-            bot.reply_to(message, random.choice(["aree cute hai", "haww ye kya bhej diya", "nicee, aur bhejo na"]))
-    except Exception as e:
-        logger.warning(f"Photo error: {e}")
-
-@bot.message_handler(content_types=['voice', 'video_note', 'video', 'document'])
-def handle_media(message):
-    try:
-        if message.chat.type == 'private':
-            bot.reply_to(message, random.choice(["aree voice bhej di, sun ke batati hu", "haww ye kya bhej diya, dekh ke batati hu"]))
-    except Exception as e:
-        logger.warning(f"Media error: {e}")
+        bot.send_sticker(message.chat.id, random.choice(STICKERS))
+    except:
+        pass
 
 @bot.message_handler(func=lambda message: True)
 def handle_message(message):
     if not message.text:
         return
-    TOTAL_MESSAGES["count"] += 1
+
+    bot_info = bot.get_me()
+    bot_username = bot_info.username
 
     if message.chat.type in ['group', 'supergroup']:
-        is_replied = message.reply_to_message and message.reply_to_message.from_user.id == BOT_ID
-        is_mentioned = f"@{BOT_USERNAME}" in message.text or "sneha" in message.text.lower()
+        is_replied = message.reply_to_message and message.reply_to_message.from_user.id == bot_info.id
+        is_mentioned = f"@{bot_username}" in message.text or "sneha" in message.text.lower()
         if not (is_replied or is_mentioned):
             return
 
     try:
         bot.send_chat_action(message.chat.id, 'typing')
-        time.sleep(random.uniform(0.8, 1.5))
-        user_text = message.text.replace(f"@{BOT_USERNAME}", "").strip() or "Hi"
+        user_text = message.text.replace(f"@{bot_username}", "").strip()
+        if not user_text:
+            user_text = "Hi"
+
+        sender_username = message.from_user.username or ""
         sender_name = message.from_user.first_name or "Friend"
         chat_id = message.chat.id
-        user_id = message.from_user.id
-        is_raj = is_raj_user(message)
-        low_text = user_text.lower()
-
-        last_messages[user_id].append(low_text)
-        if len(last_messages[user_id]) == 3 and len(set(last_messages[user_id])) == 1:
-            bot.reply_to(message, "aree ek hi baat kitni baar bolega, kuch naya bata na")
-            last_messages[user_id].clear()
-            return
-
-        # Raj pehchan fix - seedha reply, AI ke bharose nahi
-        if is_raj and ("mujhe pahchani" in low_text or "mujhe pehchani" in low_text or "pahchana" in low_text or "kon hu main" in low_text or "kaun hu main" in low_text):
-            bot.reply_to(message, "haa raj pehchan gayi, tu hi to hai, itna bhi mat bhul")
-            return
+        is_raj = sender_username.lower() == BESTIE_USERNAME.lower()
 
         if is_raj:
-            if "busy hu" in low_text or "busy hoon" in low_text or "kaam me hu" in low_text:
-                RAJ_STATUS["busy"] = True
-                bot.reply_to(message, "acha thik hai, kaam kar lo, main sambhal lungi")
-                return
-            if "free hu" in low_text or "free hoon" in low_text or "aa gaya" in low_text:
-                RAJ_STATUS["busy"] = False
-                bot.reply_to(message, random.choice(RAJ_FREE_REPLIES))
-                return
-
-        if not is_raj and ("raj" in low_text or "agni4x" in low_text):
-            bot.reply_to(message, random.choice(RAJ_BUSY_REPLIES if RAJ_STATUS["busy"] else RAJ_FREE_REPLIES))
-            return
-
-        reply_context = ""
-        if message.reply_to_message and message.reply_to_message.text:
-            reply_context = f" (Reply to: '{message.reply_to_message.text[:100]}')"
-
-        time_info = f" [IST: {get_ist_time()}]"
-
-        if is_raj:
-            formatted_msg = f"[Raj]: {user_text}{reply_context}{time_info}"
+            formatted_msg = f"[Raj (Your favorite & most special person)]: {user_text}"
         else:
-            formatted_msg = f"[{sender_name}]: {user_text}{reply_context}{time_info}"
+            formatted_msg = f"[{sender_name}]: {user_text}"
 
         history = list(chat_memory[chat_id])
-        payload = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [{"role": "user", "content": formatted_msg}]
+        messages_payload = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [
+            {"role": "user", "content": formatted_msg}
+        ]
 
-        chat_completion = client.chat.completions.create(messages=payload, model="llama-3.3-70b-versatile", temperature=0.7, max_tokens=80)
-        reply_text = chat_completion.choices[0].message.content or "are samjhi nahi, fir se bol na"
+        chat_completion = client.chat.completions.create(
+            messages=messages_payload,
+            model="openai/gpt-oss-20b",
+            temperature=0.85,
+            max_tokens=500,
+        )
+        
+        first_choice = next(iter(chat_completion.choices))
+        reply_text = first_choice.message.content
+        if not reply_text:
+            reply_text = "Haan bolo na, sun rahi hoon! 😊"
 
         chat_memory[chat_id].append({"role": "user", "content": formatted_msg})
         chat_memory[chat_id].append({"role": "assistant", "content": reply_text})
 
+        # --- STICKER LOGIC ---
+        if is_raj:
+            send_sticker = random.random() < 0.7
+        else:
+            send_sticker = random.random() < 0.3
+
+        if send_sticker:
+            try:
+                bot.send_sticker(chat_id, random.choice(STICKERS))
+            except:
+                pass
+
         bot.reply_to(message, reply_text)
 
-        chance = 0.7 if is_raj else 0.3
-        if random.random() < chance:
-            send_sticker_safe(chat_id)
-
-        logger.info(f"Reply to {sender_name}: {reply_text[:60]}")
-
     except Exception as e:
-        logger.error(f"Error: {e}\n{traceback.format_exc()}")
-        err = str(e).lower()
-        if "429" in err or "rate" in err:
-            bot.reply_to(message, "are ek sec ruk ja, itna fast mat bol")
+        error_msg = str(e).lower()
+        print(f"Groq API Error: {e}")
+        if "429" in error_msg or "rate" in error_msg:
+            bot.reply_to(message, "Arre ek saath itna mat bolo, 2 second saans to lene do 😅")
         else:
-            bot.reply_to(message, "are network atak gaya tha, fir se bol na")
+            bot.reply_to(message, "Abhi thoda network slow chal raha hai, ek second rukna 😅")
 
 class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        self.send_response(200); self.end_headers(); self.wfile.write(b"Sneha Bot is running!")
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Sneha Bot is running!")
+
     def do_HEAD(self):
-        self.send_response(200); self.end_headers()
-    def log_message(self, format, *args): return
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, format, *args):
+        return
 
 def run_health_server():
     port = int(os.environ.get("PORT", 8080))
-    HTTPServer(("0.0.0.0", port), HealthCheckHandler).serve_forever()
+    server = HTTPServer(("0.0.0.0", port), HealthCheckHandler)
+    server.serve_forever()
 
 if __name__ == "__main__":
     threading.Thread(target=run_health_server, daemon=True).start()
-    logger.info("Sneha Bot chalu ho gaya hai...")
-    while True:
-        try:
-            bot.infinity_polling(timeout=20, long_polling_timeout=10)
-        except Exception as e:
-            logger.error(f"Restarting: {e}")
-            time.sleep(5)
+    print("Sneha Bot chalu ho gaya hai...")
+    bot.infinity_polling(timeout=20, long_polling_timeout=10)
