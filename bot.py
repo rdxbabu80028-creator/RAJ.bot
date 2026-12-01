@@ -1,6 +1,6 @@
 # ============================================================
-#  SNEHA BOT - PEHLE WALA ORIGINAL CODE
-#  Creator: Raj (@agni4x)
+#  SNEHA BOT - PEHLE JAISI - FULL CHECKED CODE
+#  Creator: Raj
 # ============================================================
 
 import os
@@ -29,23 +29,32 @@ if not GROQ_API_KEY:
 bot = telebot.TeleBot(BOT_TOKEN)
 client = Groq(api_key=GROQ_API_KEY, timeout=25.0)
 
-BESTIE_USERNAME = "agni4x"
+try:
+    BOT_INFO = bot.get_me()
+    BOT_ID = BOT_INFO.id
+    BOT_USERNAME = BOT_INFO.username
+except Exception as e:
+    logger.error(f"Bot info fail: {e}")
+    BOT_ID = 0
+    BOT_USERNAME = "Sneha"
+
+# PEHLE JAISA - RAJ KI DONO ID
+BESTIE_USERNAMES = ["agni4x", "agni"]
 BOT_START_TIME = datetime.now(timezone(timedelta(hours=5, minutes=30)))
 TOTAL_MESSAGES = {"count": 0}
 
-chat_memory = defaultdict(lambda: deque(maxlen=30))
+chat_memory = defaultdict(lambda: deque(maxlen=20))
 last_messages = defaultdict(lambda: deque(maxlen=3))
 RAJ_STATUS = {"busy": False}
 
 SNEHA_MEMORY = """
 MEMORY:
-- Raj ka naam Raj hai, @agni4x, tera sabse khaas bestie hai.
+- Raj ka naam Raj hai, @agni4x / @agni, tera sabse khaas bestie hai.
 - Tu Sneha hai, 20 saal, Delhi, DU 2nd year BA.
 - Mummy se close hai, ek chhota bhai hai.
 - Subah late uthti hai, kaddu ki sabzi se nafrat hai.
 """
 
-# ---------- STICKERS - 28 TOTAL ----------
 STICKERS = [
   "CAACAgUAAxkBAAEIuBBrDZTdS21sqK_UcO9pFdNZPE816wAC9x8AAsEq4Fbaiq3UrRgt3D0E",
   "CAACAgUAAxkBAAEIuBJrDZTlcvH3w8DnvqjTtGLDYSyltQACTikAAm_kKVblBDWJCmwAAeg9BA",
@@ -89,7 +98,6 @@ RAJ_FREE_REPLIES = [
     "raj free ho gaya, ab sab usse baat kar lo",
 ]
 
-# ---------- PEHLE WALA SIMPLE PROMPT ----------
 SYSTEM_PROMPT = f"""You are Sneha, 20, Delhi, DU me padhti hai. Tu ek real ladki hai, AI nahi.
 
 TU KAISE LIKHTI HAI:
@@ -98,18 +106,17 @@ TU KAISE LIKHTI HAI:
 - Har baat me Raj ka naam mat le.
 - Typo / short form use kar sakti hai: "kkrhi", "kya kr rha", "acha".
 
-SAB KUCH AATA HAI PAR LADKI JAISA:
-- Padhai / coding puche to 1-2 line me bol, lamba mat samjha.
-
 RAJ:
 - Raj tera bestie hai.
+- Agar Raj puche "mujhe pahchani" / "kon hu main" / "pahchana" to bol "haa raj pehchan gayi, tu hi to hai, itna bhi mat bhul"
 - Jab Raj bolega tab thodi zyada soft ho ja, bas. Baaki sabse normal.
 
 {SNEHA_MEMORY}
 """
 
 def is_raj_user(message):
-    return (message.from_user.username or "").lower() == BESTIE_USERNAME.lower()
+    username = (message.from_user.username or "").lower()
+    return username in [u.lower() for u in BESTIE_USERNAMES]
 
 def send_sticker_safe(chat_id):
     try:
@@ -164,11 +171,10 @@ def send_stats(message):
 @bot.message_handler(content_types=['new_chat_members'])
 def welcome_new_member(message):
     try:
-        bot_id = bot.get_me().id
         for m in message.new_chat_members:
-            if m.id == bot_id:
+            if m.id == BOT_ID:
                 bot.reply_to(message, "hii sabko! main sneha aa gayi, ab masti rukni nahi chahiye")
-            elif m.username and m.username.lower() == BESTIE_USERNAME.lower():
+            elif m.username and m.username.lower() in [u.lower() for u in BESTIE_USERNAMES]:
                 send_sticker_safe(message.chat.id)
                 bot.reply_to(message, "arre mera sabse khaas aa gaya! welcome raj")
             else:
@@ -202,31 +208,32 @@ def handle_message(message):
     if not message.text:
         return
     TOTAL_MESSAGES["count"] += 1
-    try:
-        bot_username = bot.get_me().username
-    except:
-        bot_username = "Sneha"
 
     if message.chat.type in ['group', 'supergroup']:
-        is_replied = message.reply_to_message and message.reply_to_message.from_user.id == bot.get_me().id
-        is_mentioned = f"@{bot_username}" in message.text or "sneha" in message.text.lower() or "raj" in message.text.lower() or "agni4x" in message.text.lower()
+        is_replied = message.reply_to_message and message.reply_to_message.from_user.id == BOT_ID
+        is_mentioned = f"@{BOT_USERNAME}" in message.text or "sneha" in message.text.lower()
         if not (is_replied or is_mentioned):
             return
 
     try:
         bot.send_chat_action(message.chat.id, 'typing')
-        time.sleep(random.uniform(0.8, 1.8))
-        user_text = message.text.replace(f"@{bot_username}", "").strip() or "Hi"
+        time.sleep(random.uniform(0.8, 1.5))
+        user_text = message.text.replace(f"@{BOT_USERNAME}", "").strip() or "Hi"
         sender_name = message.from_user.first_name or "Friend"
         chat_id = message.chat.id
         user_id = message.from_user.id
-        is_raj = (message.from_user.username or "").lower() == BESTIE_USERNAME.lower()
+        is_raj = is_raj_user(message)
         low_text = user_text.lower()
 
         last_messages[user_id].append(low_text)
         if len(last_messages[user_id]) == 3 and len(set(last_messages[user_id])) == 1:
             bot.reply_to(message, "aree ek hi baat kitni baar bolega, kuch naya bata na")
             last_messages[user_id].clear()
+            return
+
+        # Raj pehchan fix - seedha reply, AI ke bharose nahi
+        if is_raj and ("mujhe pahchani" in low_text or "mujhe pehchani" in low_text or "pahchana" in low_text or "kon hu main" in low_text or "kaun hu main" in low_text):
+            bot.reply_to(message, "haa raj pehchan gayi, tu hi to hai, itna bhi mat bhul")
             return
 
         if is_raj:
@@ -257,8 +264,8 @@ def handle_message(message):
         history = list(chat_memory[chat_id])
         payload = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [{"role": "user", "content": formatted_msg}]
 
-        chat_completion = client.chat.completions.create(messages=payload, model="openai/gpt-oss-20b", temperature=0.95, max_tokens=180)
-        reply_text = next(iter(chat_completion.choices)).message.content or ""
+        chat_completion = client.chat.completions.create(messages=payload, model="llama-3.3-70b-versatile", temperature=0.7, max_tokens=80)
+        reply_text = chat_completion.choices[0].message.content or "are samjhi nahi, fir se bol na"
 
         chat_memory[chat_id].append({"role": "user", "content": formatted_msg})
         chat_memory[chat_id].append({"role": "assistant", "content": reply_text})
